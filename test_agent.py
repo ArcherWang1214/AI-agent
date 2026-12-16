@@ -11,6 +11,12 @@ import report
 from skills import extract
 
 class Tests(unittest.TestCase):
+    def test_restrict_model_evidence(self):
+        choices,_=analysis_model.grounded_options('数据研发实习生',['SQL','竞品评测'])
+        self.assertEqual(len(choices),1)
+        self.assertIn('SQL',choices[0])
+        self.assertNotIn('微调',choices[0])
+
     def test_listing(self):
         page = '''<a class="company-info-top"><h3>Test</h3></a>
         <a href="/job_detail/A_1.html" ka="company_job_1">
@@ -47,3 +53,4 @@ class Tests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
