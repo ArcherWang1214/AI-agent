@@ -26,7 +26,18 @@ jobs:
         with:
           python-version: '3.12'
       - name: Fetch public BOSS Shanghai listings
-        run: python source.py
+        id: listing
+        run: |
+          python source.py
+          python - <<'PY'
+          import json, os
+          data = json.load(open("reports/jobs.json"))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              print(f"total={data['total']}", file=f)
+              print(f"live={data['live']}", file=f)
+          PY
+      - name: BOSS Shanghai · ${{ steps.listing.outputs.total }} listings · ${{ steps.listing.outputs.live }} live matches
+        run: echo "No private profile or model output is published."
       - name: Start local inference service
         run: |
           docker run -d --name inference -p 127.0.0.1:11434:11434 ollama/ollama:0.6.8
@@ -44,13 +55,14 @@ jobs:
           key: jobs-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: jobs-v1-
       - name: Render report and deliver if enabled
+        if: github.ref == 'refs/heads/main'
         run: python agent.py --prepared
         env:
           DELIVER: ${{ github.event_name == 'schedule' || inputs.deliver }}
           QQ_EMAIL: ${{ secrets.QQ_EMAIL }}
           QQ_SMTP_CODE: ${{ secrets.QQ_SMTP_CODE }}
       - name: Remember delivered job IDs
-        if: github.event_name == 'schedule' || inputs.deliver
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.deliver)
         uses: actions/cache/save@v4
         with:
           path: reports/seen.json

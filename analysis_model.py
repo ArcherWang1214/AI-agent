@@ -35,8 +35,8 @@ def codex(prompt):
         schema = Path(tmp)/'schema.json'
         schema.write_text(json.dumps(SCHEMA))
         result = subprocess.run([binary,'exec','--ephemeral','--sandbox','read-only',
-            '--skip-git-repo-check','--ignore-user-config','--output-schema',str(schema),
-            '-o',str(out),'-'], input=prompt.encode(),cwd=tmp,capture_output=True,timeout=150)
+            '--skip-git-repo-check','--ignore-user-config','-c','model_reasoning_effort="low"','--output-schema',str(schema),
+            '-o',str(out),'-'], input=prompt.encode(),cwd=tmp,capture_output=True,timeout=220)
         if result.returncode or not out.is_file():
             raise RuntimeError('Codex 调用失败，请检查登录和网络')
         return json.loads(out.read_text(encoding='utf8'))
@@ -76,3 +76,4 @@ why 用一句话点出相关技能和岗位联系，next 用一句话说最大�
 if __name__=='__main__':
     analyze(json.loads((OUT/'jobs.json').read_text(encoding='utf8')),load_profile())
     print('模型分析完成')
+
