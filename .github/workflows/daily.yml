@@ -1,0 +1,57 @@
+name: Shanghai AI jobs
+on:
+  schedule:
+    - cron: '17 0 * * *'
+  workflow_dispatch:
+    inputs:
+      deliver:
+        description: 'Send one QQ email after analysis'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: job-digest
+  cancel-in-progress: false
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch public BOSS Shanghai listings
+        run: python source.py
+      - name: Start local inference service
+        run: |
+          docker run -d --name inference -p 127.0.0.1:11434:11434 ollama/ollama:0.6.8
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:11434/api/version
+          docker exec inference ollama pull qwen2.5:1.5b > /dev/null 2>&1
+      - name: Match with private skill map via Ollama API
+        run: python analysis_model.py
+        env:
+          PROFILE_JSON: ${{ secrets.PROFILE_JSON }}
+          ENGINE: ollama
+      - name: Restore delivered job IDs
+        uses: actions/cache/restore@v4
+        with:
+          path: reports/seen.json
+          key: jobs-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: jobs-v1-
+      - name: Render report and deliver if enabled
+        run: python agent.py --prepared
+        env:
+          DELIVER: ${{ github.event_name == 'schedule' || inputs.deliver }}
+          QQ_EMAIL: ${{ secrets.QQ_EMAIL }}
+          QQ_SMTP_CODE: ${{ secrets.QQ_SMTP_CODE }}
+      - name: Remember delivered job IDs
+        if: github.event_name == 'schedule' || inputs.deliver
+        uses: actions/cache/save@v4
+        with:
+          path: reports/seen.json
+          key: jobs-v1-${{ github.run_id }}-${{ github.run_attempt }}

@@ -1,0 +1,9 @@
+.private/
+reports/
+__pycache__/
+.env*
+*.docx
+*.pdf
+*.eml
+*.log
+*.dpapi
